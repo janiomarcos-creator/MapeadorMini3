@@ -15,7 +15,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
+      # O servidor do GitHub já traz o Android SDK instalado (ANDROID_HOME).
       - name: Testes do cálculo e da missão simulada
         run: ./gradlew testDebugUnitTest --no-daemon
       - name: Gerar APK
