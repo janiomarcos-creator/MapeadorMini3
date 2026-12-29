@@ -836,7 +836,7 @@ class MainActivity : FragmentActivity(), MissionRunner.Listener {
             addView(TextView(this@MainActivity).apply {
                 textSize = 14f
                 text = "O drone sobe NA VERTICAL aqui, no ponto de decolagem, até a altura abaixo. Depois dá a volta na área " +
-                    "tirando fotos em 48 MP a cada 30 m, termina sobre o centro e volta para pousar.\n\n" +
+                    "tirando fotos em 48 MP a cada 30 m. Em cada canto, vira para o centro e tira uma foto inclinada (45°), que mostra a altura de torres, postes e árvores. Termina sobre o centro e volta para pousar.\n\n" +
                     "Depois do voo, veja as fotos (cartão do drone ou álbum do DJI Fly) e a prévia no mapa para conferir telhados, " +
                     "árvores, postes e antenas, e então escolha a altura do levantamento.\n\n" +
                     "O Mini 3 não desvia de obstáculos: o espaço acima da decolagem precisa estar livre. Máximo de 120 m."

@@ -135,6 +135,10 @@ class SimHarness(val drone: SimDrone) : MissionSink {
     val alerts = ArrayList<String>()
     val cmds = ArrayList<Pair<Double, DroneCmd>>()
     val photoPositions = ArrayList<Pair<Int, Xy>>()
+    /** Inclinações de câmera pedidas pela missão. */
+    val gimbalCmds = ArrayList<Double>()
+    /** Rumo do drone em cada foto (índice do ponto, graus). */
+    val photoHeadings = ArrayList<Pair<Int, Double>>()
     var lastResume = -1
     private val pending = ArrayList<Pair<Double, () -> Unit>>()
     private var photoTries = HashMap<Int, Int>()
@@ -168,10 +172,14 @@ class SimHarness(val drone: SimDrone) : MissionSink {
                 val tries = (photoTries[idx] ?: 0) + 1
                 photoTries[idx] = tries
                 val fail = drone.failFirstPhotoTry && tries == 1
-                if (!fail) photoPositions += idx to drone.pos
+                if (!fail) {
+                    photoPositions += idx to drone.pos
+                    photoHeadings += idx to drone.heading
+                }
                 later(0.5) { core.onPhotoResult(if (fail) "falha simulada" else null, drone.state(), nowMs) }
             }
             DroneCmd.PrepareCamera -> later(1.0) { core.onCameraReady(nowMs) }
+            is DroneCmd.Gimbal -> gimbalCmds += cmd.pitchDeg
         }
     }
 

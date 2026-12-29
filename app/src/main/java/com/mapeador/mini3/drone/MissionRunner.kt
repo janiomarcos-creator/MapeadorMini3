@@ -105,6 +105,7 @@ class MissionRunner(
                     core.onPhotoResult(err, state(), now())
                 }
             }
+            is DroneCmd.Gimbal -> link.setGimbalPitch(cmd.pitchDeg) { err -> if (err != null) log("GIMBAL erro: $err") }
             DroneCmd.PrepareCamera -> {
                 val highRes = core.plan?.params?.camera?.highRes == true
                 link.setupCameraForMapping(highRes) { report ->

@@ -129,3 +129,31 @@ class FootprintTest {
         assertEquals(-20.0, pts[2].y, 0.01)
     }
 }
+
+class ReconObliqueTest {
+    private val origin = LatLon(-9.6498, -35.7089)
+    private val frame = LocalFrame(origin)
+
+    @Test
+    fun cornersGetObliquePhotosFacingTheCenter() {
+        val corners = listOf(Xy(-50.0, 20.0), Xy(50.0, 20.0), Xy(60.0, 90.0), Xy(-40.0, 80.0))
+        val p = GridPlanner.recon(corners.map { frame.toLatLon(it) }, 80.0)
+        val obliques = p.points.withIndex().filter { it.value.gimbalPitchDeg != null }
+        assertEquals(4, obliques.size)
+
+        val h = SimHarness(SimDrone(origin, 3).apply { windMps = Xy(2.5, -2.5); drainPerS = 0.02 })
+        h.core.start(p, 0, h.drone.state(), h.nowMs)
+        h.run(3600.0) { !h.drone.flying && h.t > 10 }
+        assertTrue("alertas ${h.alerts}", h.alerts.any { it.startsWith("Missão concluída") })
+        assertEquals(p.photoCount, h.core.photosOk)
+        assertTrue("pedidos de câmera ${h.gimbalCmds}", h.gimbalCmds.count { it == -45.0 } == 4 && h.gimbalCmds.count { it == -90.0 } == 4)
+
+        val c = Xy(corners.map { it.x }.average(), corners.map { it.y }.average())
+        for ((idx, pt) in obliques) {
+            val heading = h.photoHeadings.first { it.first == idx }.second
+            val pos = frame.toXy(pt.pos)
+            val want = Math.toDegrees(kotlin.math.atan2(c.x - pos.x, c.y - pos.y))
+            assertTrue("foto $idx rumo $heading, esperado $want", kotlin.math.abs(Geo.angleDiffDeg(heading, want)) < 10.0)
+        }
+    }
+}

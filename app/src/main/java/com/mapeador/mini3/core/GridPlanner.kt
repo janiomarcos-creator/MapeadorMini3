@@ -88,6 +88,10 @@ data class MissionPoint(
     /** Número da linha (começa em 1). */
     val line: Int,
     val shoot: Boolean = true,
+    /** Inclinação da câmera para esta foto (null = reto para baixo, -90°). */
+    val gimbalPitchDeg: Double? = null,
+    /** Rumo do nariz para esta foto (null = o rumo em que o drone chegou). */
+    val faceYawDeg: Double? = null,
 )
 
 data class MissionPlan(
@@ -343,17 +347,26 @@ object GridPlanner {
         val origin = LatLon(polygon.map { it.lat }.average(), polygon.map { it.lon }.average())
         val frame = LocalFrame(origin)
         val poly = polygon.map { frame.toXy(it) }
+        val c = Xy(poly.map { it.x }.average(), poly.map { it.y }.average())
         val pts = ArrayList<MissionPoint>()
         for (i in poly.indices) {
             val a = poly[i]
             val b = poly[(i + 1) % poly.size]
+            // Foto inclinada no canto, olhando para o centro da área: mostra a altura de torres,
+            // postes e árvores, que de cima, reto para baixo, aparecem quase como um ponto.
+            val toC = c - a
+            val d = toC.length()
+            if (d > 1.0) {
+                val near = a + toC * (min(OBLIQUE_OFFSET_M, d / 2) / d)
+                val yaw = Math.toDegrees(kotlin.math.atan2(toC.x, toC.y))
+                pts.add(MissionPoint(frame.toLatLon(near), i + 1, shoot = true, gimbalPitchDeg = OBLIQUE_PITCH_DEG, faceYawDeg = yaw))
+            }
             val n = max(1, ceil((b - a).length() / spacingM).toInt())
             for (k in 0 until n) {
                 pts.add(MissionPoint(frame.toLatLon(a + (b - a) * (k.toDouble() / n)), i + 1, shoot = true))
             }
         }
         pts.add(MissionPoint(frame.toLatLon(poly[0]), poly.size, shoot = true))
-        val c = Xy(poly.map { it.x }.average(), poly.map { it.y }.average())
         pts.add(MissionPoint(frame.toLatLon(c), poly.size, shoot = true))
         if (pts.size > MAX_POINTS) throw PlanException("Área grande demais para o reconhecimento.")
 
@@ -361,7 +374,8 @@ object GridPlanner {
         for (i in 1 until pts.size) length += Geo.distanceM(pts[i - 1].pos, pts[i].pos)
         val params = PlanParams(altitudeM = altitudeM, speedMps = speedMps, stopForPhoto = true, camera = camera)
         val cam = params.camera
-        val time = length / speedMps + pts.size * (if (camera.highRes) 6.0 else 4.0) + poly.size * 8.0 + 2 * altitudeM / 3.0
+        // + uns 6 s por foto inclinada para girar o drone e a câmera.
+        val time = length / speedMps + pts.size * (if (camera.highRes) 6.0 else 4.0) + poly.size * 14.0 + 2 * altitudeM / 3.0
         return MissionPlan(
             params = params,
             points = pts,
@@ -382,6 +396,8 @@ object GridPlanner {
     }
 
     const val RECON_NAME = "Reconhecimento"
+    const val OBLIQUE_PITCH_DEG = -45.0
+    const val OBLIQUE_OFFSET_M = 4.0
 
     /** Formata segundos como "12 min 30 s". */
     fun formatDuration(s: Double): String {

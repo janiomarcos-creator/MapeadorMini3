@@ -11,7 +11,7 @@ App Android que voa o DJI Mini 3 sozinho, em linhas paralelas (grade), e tira as
 - **Avisos com som e vibração**, numa faixa colorida sobre o mapa que fica até ser tocada.
 - **Importar área (KML/KMZ)**: desenhe o contorno no Google Earth, salve como KML e abra no app (pelo botão ou por "Abrir com" no WhatsApp/Drive).
 - **Sugerir altura segura**: consulta prédios, torres, postes e árvores no OpenStreetMap e o relevo (SRTM, OpenTopoData), gratuitos e sem chave. É uma sugestão para conferir no local.
-- **Voo de reconhecimento**: sobe na vertical na decolagem até uma altura alta, contorna a área tirando fotos em 48 MP e volta. Serve para olhar o local antes de escolher a altura do levantamento.
+- **Voo de reconhecimento**: sobe na vertical na decolagem até uma altura alta, contorna a área tirando fotos em 48 MP, tira em cada canto uma foto inclinada (45°) olhando para o centro, e volta. Serve para olhar o local antes de escolher a altura do levantamento.
 - **Resolução da foto** (12 ou 48 MP) com o detalhe no chão (cm por pixel) para a altura digitada.
 - **Teste de câmera** (cartão, espaço, foto de teste) e **ajuste automático** da câmera no início de cada voo (modo, 4:3, JPEG, exposição -0,3 EV, balanço de branco fixo, foco automático, câmera a -90°). O que o Mini 3 não aceitar é avisado e o resto segue.
 - **Simular voo (sem drone)**: roda a lógica de voo com um drone virtual no mapa, troca a bateria quando ela acaba e mostra fotos, tempo e baterias.

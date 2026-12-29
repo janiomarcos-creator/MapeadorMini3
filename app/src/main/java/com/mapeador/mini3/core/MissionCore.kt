@@ -44,6 +44,8 @@ sealed class DroneCmd {
     object ShootPhoto : DroneCmd()
     /** Modo foto e câmera apontada para baixo. */
     object PrepareCamera : DroneCmd()
+    /** Inclina a câmera (-90 = reto para baixo). */
+    data class Gimbal(val pitchDeg: Double) : DroneCmd()
 }
 
 interface MissionSink {
@@ -104,6 +106,10 @@ class MissionCore(private val sink: MissionSink) {
     private var nowMs = 0L
     private var phaseStartMs = 0L
     private var holdYaw: Double? = null
+    /** Inclinação atual da câmera, como o app pediu por último. */
+    private var gimbalPitch = NADIR_DEG
+    /** Espera a mais antes da foto quando a câmera precisou se mexer. */
+    private var settleExtraMs = 0L
     private var segFrom: LatLon? = null
     private var segStartDist = 0.0
     private var segStartMs = 0L
@@ -205,6 +211,7 @@ class MissionCore(private val sink: MissionSink) {
         photosOk = 0
         photosFailed = 0
         cameraReady = !p.points.any { it.shoot }
+        gimbalPitch = NADIR_DEG
         segFrom = null
         lastDist = null
         awaitingShot = false
@@ -450,7 +457,9 @@ class MissionCore(private val sink: MissionSink) {
 
             Phase.SETTLING -> {
                 sink.send(DroneCmd.Hover(holdYaw, alt))
-                if (elapsed >= SETTLE_MS) {
+                val want = p.points[index].faceYawDeg
+                val yawOk = want == null || abs(Geo.angleDiffDeg(heading, want)) < YAW_TOLERANCE_DEG || elapsed > YAW_TIMEOUT_MS
+                if (elapsed >= SETTLE_MS + settleExtraMs && yawOk) {
                     setPhase(Phase.SHOOTING)
                     shotRetries = 0
                     shotDoneMs = 0L
@@ -515,7 +524,7 @@ class MissionCore(private val sink: MissionSink) {
         if (cmd.arrived) {
             when {
                 !target.shoot -> advance(loc)
-                p.params.stopForPhoto -> setPhase(Phase.SETTLING)
+                p.params.stopForPhoto -> enterSettling(target)
                 else -> {
                     sink.send(DroneCmd.ShootPhoto)
                     sink.log("FOTO_ANDANDO idx=$index lat=${loc.lat} lon=${loc.lon}")
@@ -523,6 +532,19 @@ class MissionCore(private val sink: MissionSink) {
                 }
             }
         }
+    }
+
+    /** Parou no ponto: vira o nariz e inclina a câmera se a foto pedir, e espera estabilizar. */
+    private fun enterSettling(target: MissionPoint) {
+        target.faceYawDeg?.let { holdYaw = it }
+        val want = target.gimbalPitchDeg ?: NADIR_DEG
+        settleExtraMs = 0L
+        if (abs(want - gimbalPitch) > 0.5) {
+            sink.send(DroneCmd.Gimbal(want))
+            gimbalPitch = want
+            settleExtraMs = GIMBAL_MOVE_MS
+        }
+        setPhase(Phase.SETTLING)
     }
 
     private fun beginSegment(loc: LatLon) {
@@ -598,6 +620,10 @@ class MissionCore(private val sink: MissionSink) {
         const val SETTLE_MS = 1_200L
         const val AFTER_SHOT_MS = 900L
         const val AFTER_SHOT_HIGHRES_MS = 3_000L
+        const val NADIR_DEG = -90.0
+        const val GIMBAL_MOVE_MS = 2_000L
+        const val YAW_TOLERANCE_DEG = 8.0
+        const val YAW_TIMEOUT_MS = 10_000L
         const val SHOT_TIMEOUT_MS = 8_000L
         const val STICK_LOST_GRACE_MS = 1_500L
         const val GPS_BAD_GRACE_MS = 3_000L
