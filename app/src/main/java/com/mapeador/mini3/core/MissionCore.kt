@@ -464,7 +464,7 @@ class MissionCore(private val sink: MissionSink) {
                     retryShotAtMs = 0L
                     requestShot()
                 }
-                if (shotDoneMs > 0 && now - shotDoneMs >= AFTER_SHOT_MS) {
+                if (shotDoneMs > 0 && now - shotDoneMs >= afterShotMs(p)) {
                     advance(loc)
                 } else if (elapsed > SHOT_TIMEOUT_MS) {
                     photosFailed++
@@ -532,6 +532,9 @@ class MissionCore(private val sink: MissionSink) {
         setPhase(Phase.NAVIGATING)
     }
 
+    /** Espera depois da foto antes de seguir: no modo 48 MP a câmera leva mais tempo para gravar. */
+    private fun afterShotMs(p: MissionPlan): Long = if (p.params.camera.highRes) AFTER_SHOT_HIGHRES_MS else AFTER_SHOT_MS
+
     private fun requestShot() {
         awaitingShot = true
         sink.send(DroneCmd.ShootPhoto)
@@ -591,9 +594,10 @@ class MissionCore(private val sink: MissionSink) {
         const val TAKEOFF_TIMEOUT_MS = 25_000L
         const val ENABLE_TIMEOUT_MS = 10_000L
         const val CLIMB_TIMEOUT_MS = 90_000L
-        const val CAMERA_TIMEOUT_MS = 6_000L
+        const val CAMERA_TIMEOUT_MS = 15_000L
         const val SETTLE_MS = 1_200L
         const val AFTER_SHOT_MS = 900L
+        const val AFTER_SHOT_HIGHRES_MS = 3_000L
         const val SHOT_TIMEOUT_MS = 8_000L
         const val STICK_LOST_GRACE_MS = 1_500L
         const val GPS_BAD_GRACE_MS = 3_000L

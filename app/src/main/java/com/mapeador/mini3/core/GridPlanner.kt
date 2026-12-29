@@ -20,7 +20,34 @@ data class CameraModel(
     val imageHeightPx: Int = 3000,
     /** Tempo mínimo entre fotos para o cartão gravar com folga (segundos). */
     val minShotIntervalS: Double = 2.5,
+    /** true = modo 48 MP (alta resolução) da câmera. */
+    val highRes: Boolean = false,
 ) {
+    /** Texto curto para a tela, por exemplo "12 MP (4000 × 3000)". */
+    val label: String get() = (if (highRes) "48 MP" else "12 MP") + " (${imageWidthPx} × ${imageHeightPx})"
+
+    companion object {
+        /** Foto normal de 12 MP: grava rápido, serve para fotografar andando. */
+        val MP12 = CameraModel()
+
+        /**
+         * Foto de 48 MP (8064 × 6048). O sensor do Mini 3 é "Quad Bayer": o ganho real de
+         * detalhe fica abaixo de 4 vezes, e cada foto leva alguns segundos para gravar.
+         */
+        val MP48 = CameraModel(
+            name = "DJI Mini 3 (48 MP)",
+            imageWidthPx = 8064,
+            imageHeightPx = 6048,
+            minShotIntervalS = 5.0,
+            highRes = true,
+        )
+
+        fun of(highRes: Boolean) = if (highRes) MP48 else MP12
+    }
+
+    /** Detalhe no chão (cm por pixel) voando a [altitudeM]. */
+    fun gsdCmPerPx(altitudeM: Double): Double = altitudeM * widthPerAltitude / imageWidthPx * 100.0
+
     private val aspectW: Double get() = imageWidthPx.toDouble()
     private val aspectH: Double get() = imageHeightPx.toDouble()
     private val diag: Double get() = kotlin.math.sqrt(aspectW * aspectW + aspectH * aspectH)
@@ -140,7 +167,7 @@ object GridPlanner {
         else min(p.speedMps, photoSpacing / cam.minShotIntervalS).coerceAtLeast(1.0)
         // Tempo: deslocamento + (no modo parar) ~4 s por foto para frear, estabilizar e gravar
         // + 8 s por curva entre linhas + subida e descida.
-        val perPhoto = if (p.stopForPhoto) 4.0 else 0.0
+        val perPhoto = if (!p.stopForPhoto) 0.0 else if (cam.highRes) 6.0 else 4.0
         val time = length / speed + pts.size * perPhoto + lineNo * 8.0 + 2 * p.altitudeM / 3.0
 
         return MissionPlan(
@@ -295,6 +322,66 @@ object GridPlanner {
             name = "Teste de direção",
         )
     }
+
+    /**
+     * Voo de reconhecimento: sobe na vertical no ponto de decolagem até uma altura alta
+     * ([altitudeM], até 120 m), percorre o contorno da área tirando uma foto a cada
+     * [spacingM] metros e termina sobre o centro da área, antes de voltar para casa.
+     * Serve para ver o local de cima e decidir a altura do levantamento.
+     */
+    fun recon(
+        polygon: List<LatLon>,
+        altitudeM: Double,
+        spacingM: Double = 30.0,
+        speedMps: Double = 6.0,
+        camera: CameraModel = CameraModel.MP48,
+    ): MissionPlan {
+        if (polygon.size < 3) throw PlanException("Marque pelo menos 3 pontos na área.")
+        if (altitudeM < MIN_ALTITUDE_M || altitudeM > MAX_ALTITUDE_M) {
+            throw PlanException("A altura precisa ficar entre ${MIN_ALTITUDE_M.toInt()} e ${MAX_ALTITUDE_M.toInt()} m.")
+        }
+        val origin = LatLon(polygon.map { it.lat }.average(), polygon.map { it.lon }.average())
+        val frame = LocalFrame(origin)
+        val poly = polygon.map { frame.toXy(it) }
+        val pts = ArrayList<MissionPoint>()
+        for (i in poly.indices) {
+            val a = poly[i]
+            val b = poly[(i + 1) % poly.size]
+            val n = max(1, ceil((b - a).length() / spacingM).toInt())
+            for (k in 0 until n) {
+                pts.add(MissionPoint(frame.toLatLon(a + (b - a) * (k.toDouble() / n)), i + 1, shoot = true))
+            }
+        }
+        pts.add(MissionPoint(frame.toLatLon(poly[0]), poly.size, shoot = true))
+        val c = Xy(poly.map { it.x }.average(), poly.map { it.y }.average())
+        pts.add(MissionPoint(frame.toLatLon(c), poly.size, shoot = true))
+        if (pts.size > MAX_POINTS) throw PlanException("Área grande demais para o reconhecimento.")
+
+        var length = 0.0
+        for (i in 1 until pts.size) length += Geo.distanceM(pts[i - 1].pos, pts[i].pos)
+        val params = PlanParams(altitudeM = altitudeM, speedMps = speedMps, stopForPhoto = true, camera = camera)
+        val cam = params.camera
+        val time = length / speedMps + pts.size * (if (camera.highRes) 6.0 else 4.0) + poly.size * 8.0 + 2 * altitudeM / 3.0
+        return MissionPlan(
+            params = params,
+            points = pts,
+            lineCount = poly.size,
+            lineSpacingM = 0.0,
+            photoSpacingM = spacingM,
+            footprintWidthM = altitudeM * cam.widthPerAltitude,
+            footprintHeightM = altitudeM * cam.heightPerAltitude,
+            gsdCmPerPx = altitudeM * cam.widthPerAltitude / cam.imageWidthPx * 100,
+            pathLengthM = length,
+            effectiveSpeedMps = speedMps,
+            estimatedFlightTimeS = time,
+            areaM2 = Geo.areaM2(poly),
+            lineAngleDeg = 0.0,
+            endWithReturnHome = true,
+            name = RECON_NAME,
+        )
+    }
+
+    const val RECON_NAME = "Reconhecimento"
 
     /** Formata segundos como "12 min 30 s". */
     fun formatDuration(s: Double): String {

@@ -13,7 +13,15 @@ import dji.sdk.keyvalue.key.DJIKeyInfo
 import dji.sdk.keyvalue.key.FlightControllerKey
 import dji.sdk.keyvalue.key.GimbalKey
 import dji.sdk.keyvalue.key.KeyTools
+import dji.sdk.keyvalue.value.camera.CameraExposureCompensation
+import dji.sdk.keyvalue.value.camera.CameraExposureMode
+import dji.sdk.keyvalue.value.camera.CameraFocusMode
 import dji.sdk.keyvalue.value.camera.CameraMode
+import dji.sdk.keyvalue.value.camera.CameraSDCardState
+import dji.sdk.keyvalue.value.camera.CameraWhiteBalanceInfo
+import dji.sdk.keyvalue.value.camera.CameraWhiteBalanceMode
+import dji.sdk.keyvalue.value.camera.PhotoFileFormat
+import dji.sdk.keyvalue.value.camera.PhotoRatio
 import dji.sdk.keyvalue.value.common.ComponentIndexType
 import dji.sdk.keyvalue.value.common.EmptyMsg
 import dji.sdk.keyvalue.value.common.LocationCoordinate2D
@@ -59,6 +67,10 @@ class Telemetry {
     @Volatile var virtualStickAdvanced = false
     @Volatile var authority: FlightControlAuthority? = null
     @Volatile var lastAuthorityChange: FlightControlAuthorityChangeReason? = null
+    /** Cartão de memória do drone. */
+    @Volatile var sdCardState: CameraSDCardState? = null
+    @Volatile var sdAvailablePhotos: Int? = null
+    @Volatile var isShootingPhoto = false
 
     /** Nível do GPS em número (0 a 5). */
     fun gpsLevelNumber(): Int = when (gpsLevel) {
@@ -122,6 +134,9 @@ class DroneLink {
             telemetry.home = if (lat != null && lon != null) LatLon(lat, lon).takeIf { it.isValid() } else null
         }
         listen(BatteryKey.KeyChargeRemainingInPercent) { telemetry.batteryPercent = it }
+        listenCam(CameraKey.KeyCameraSDCardState) { telemetry.sdCardState = it }
+        listenCam(CameraKey.KeySDCardAvailablePhotoCount) { telemetry.sdAvailablePhotos = it }
+        listenCam(CameraKey.KeyIsShootingPhoto) { telemetry.isShootingPhoto = it == true }
         runCatching { vs.setVirtualStickStateListener(vsListener) }
             .onFailure { Log.e(TAG, "virtual stick listener: ${it.message}") }
     }
@@ -137,6 +152,13 @@ class DroneLink {
         runCatching {
             val key: DJIKey<T> = KeyTools.createKey(info)
             // true = entrega o valor atual logo ao registrar
+            keyManager.listen(key, holder, true) { _, newValue -> onValue(newValue) }
+        }.onFailure { Log.e(TAG, "listen ${info}: ${it.message}") }
+    }
+
+    private fun <T> listenCam(info: DJIKeyInfo<T>, onValue: (T?) -> Unit) {
+        runCatching {
+            val key: DJIKey<T> = KeyTools.createKey(info, ComponentIndexType.LEFT_OR_MAIN)
             keyManager.listen(key, holder, true) { _, newValue -> onValue(newValue) }
         }.onFailure { Log.e(TAG, "listen ${info}: ${it.message}") }
     }
@@ -199,11 +221,56 @@ class DroneLink {
         }.onFailure { post { done(it.message ?: "erro ao fotografar") } }
     }
 
-    fun setPhotoMode(done: (String?) -> Unit) {
+    /** Modo foto: 12 MP (normal) ou 48 MP (alta resolução). */
+    fun setPhotoMode(highRes: Boolean, done: (String?) -> Unit) {
+        setCam(CameraKey.KeyCameraMode, if (highRes) CameraMode.PHOTO_HIGH_RESOLUTION else CameraMode.PHOTO_NORMAL, done)
+    }
+
+    private fun <T> setCam(info: DJIKeyInfo<T>, value: T, done: (String?) -> Unit) {
         runCatching {
-            val key = KeyTools.createKey(CameraKey.KeyCameraMode, ComponentIndexType.LEFT_OR_MAIN)
-            keyManager.setValue(key, CameraMode.PHOTO_NORMAL, cb(done))
-        }.onFailure { post { done(it.message ?: "erro no modo foto") } }
+            val key: DJIKey<T> = KeyTools.createKey(info, ComponentIndexType.LEFT_OR_MAIN)
+            keyManager.setValue(key, value, cb(done))
+        }.onFailure { post { done(it.message ?: "não aceito") } }
+    }
+
+    /**
+     * Ajuste automático da câmera para mapeamento, item por item. Cada item que a câmera do
+     * Mini 3 não aceitar é anotado e o resto continua. No fim chama [done] com o relatório
+     * (linhas que começam com "OK" ou "Não").
+     *
+     * - modo foto 12 ou 48 MP, proporção 4:3 e arquivo JPEG (o que a fotogrametria usa);
+     * - exposição automática com -0,3 EV, para não "estourar" telhados claros e de metal;
+     * - balanço de branco fixo em "sol", para as fotos terem a mesma cor entre si;
+     * - foco automático (no alto ele fica no infinito);
+     * - câmera apontada reto para baixo (-90°).
+     */
+    fun setupCameraForMapping(highRes: Boolean, done: (List<String>) -> Unit) {
+        val report = ArrayList<String>()
+        fun step(label: String, f: ((String?) -> Unit) -> Unit) = label to f
+        val steps = listOf(
+            step((if (highRes) "Modo foto 48 MP" else "Modo foto 12 MP")) { cb -> setPhotoMode(highRes, cb) },
+            step("Proporção 4:3") { cb -> setCam(CameraKey.KeyPhotoRatio, PhotoRatio.RATIO_4COLON3, cb) },
+            step("Arquivo JPEG") { cb -> setCam(CameraKey.KeyPhotoFileFormat, PhotoFileFormat.JPEG, cb) },
+            step("Exposição automática") { cb -> setCam(CameraKey.KeyExposureMode, CameraExposureMode.PROGRAM, cb) },
+            step("Compensação -0,3 EV") { cb -> setCam(CameraKey.KeyExposureCompensation, CameraExposureCompensation.NEG_0P3EV, cb) },
+            step("Balanço de branco fixo (sol)") { cb ->
+                setCam(CameraKey.KeyWhiteBalance, CameraWhiteBalanceInfo(CameraWhiteBalanceMode.SUNNY, 0), cb)
+            },
+            step("Foco automático") { cb -> setCam(CameraKey.KeyCameraFocusMode, CameraFocusMode.AF, cb) },
+            step("Câmera para baixo (-90°)") { cb -> setGimbalPitch(-90.0, cb) },
+        )
+        fun run(i: Int) {
+            if (i >= steps.size) {
+                done(report)
+                return
+            }
+            val (label, step) = steps[i]
+            step { err ->
+                report += if (err == null) "OK  $label" else "Não  $label: $err"
+                run(i + 1)
+            }
+        }
+        post { run(0) }
     }
 
     /** Aponta a câmera: -90 = reto para baixo. */

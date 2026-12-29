@@ -4,6 +4,19 @@ App Android que voa o DJI Mini 3 sozinho, em linhas paralelas (grade), e tira as
 
 **Situação:** o código foi conferido contra o kit oficial da DJI (Mobile SDK v5, versão 5.21.0) e testado em simulação no computador. **Ainda não voou num drone de verdade.** Siga o roteiro de testes abaixo, na ordem, antes de usar no galpão.
 
+## Novidades da versão 1.1
+
+- **Barra de emergência fixa** embaixo da tela: PAUSAR/CONTINUAR, ASSUMIR CONTROLE e VOLTAR PARA CASA (segurar o botão vermelho volta na hora).
+- **Faixa de status com cores** sobre o mapa: drone, bateria, GPS, altura e bateria do celular, em verde, amarelo ou vermelho.
+- **Avisos com som e vibração**, numa faixa colorida sobre o mapa que fica até ser tocada.
+- **Importar área (KML/KMZ)**: desenhe o contorno no Google Earth, salve como KML e abra no app (pelo botão ou por "Abrir com" no WhatsApp/Drive).
+- **Sugerir altura segura**: consulta prédios, torres, postes e árvores no OpenStreetMap e o relevo (SRTM, OpenTopoData), gratuitos e sem chave. É uma sugestão para conferir no local.
+- **Voo de reconhecimento**: sobe na vertical na decolagem até uma altura alta, contorna a área tirando fotos em 48 MP e volta. Serve para olhar o local antes de escolher a altura do levantamento.
+- **Resolução da foto** (12 ou 48 MP) com o detalhe no chão (cm por pixel) para a altura digitada.
+- **Teste de câmera** (cartão, espaço, foto de teste) e **ajuste automático** da câmera no início de cada voo (modo, 4:3, JPEG, exposição -0,3 EV, balanço de branco fixo, foco automático, câmera a -90°). O que o Mini 3 não aceitar é avisado e o resto segue.
+- **Simular voo (sem drone)**: roda a lógica de voo com um drone virtual no mapa, troca a bateria quando ela acaba e mostra fotos, tempo e baterias.
+- **Prévia do terreno**: a cada foto, uma miniatura do vídeo ao vivo aparece no mapa no lugar que a foto cobre. É aproximada; a ortofoto de verdade sai no WebODM.
+
 ## Por que "virtual stick"
 
 O Mini 3 não aceita missões de waypoint no firmware (a DJI confirmou isso para a linha Mini 3). Por isso o app pilota o drone pelo "virtual stick": 10 vezes por segundo ele manda "ande para a frente a X m/s, com o nariz para tal rumo, a tal altura". É o mesmo caminho que apps como Dronelink e Map Pilot usam no Mini 3.

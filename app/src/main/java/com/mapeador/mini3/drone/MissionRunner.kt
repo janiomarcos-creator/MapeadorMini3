@@ -25,6 +25,10 @@ class MissionRunner(
     interface Listener {
         fun onAlert(message: String)
         fun onResumeIndexChanged(index: Int)
+        /** Relatório do ajuste automático da câmera feito no começo da missão. */
+        fun onCameraSetup(report: List<String>) {}
+        /** Uma foto foi tirada; [at] é o estado do drone no momento (posição, altura, rumo). */
+        fun onPhotoTaken(at: DroneState) {}
     }
 
     private val handler = Handler(Looper.getMainLooper())
@@ -94,12 +98,20 @@ class MissionRunner(
             DroneCmd.ReturnHome -> link.disableVirtualStick {
                 link.startGoHome { err -> core.onReturnHomeResult(err, now()) }
             }
-            DroneCmd.ShootPhoto -> link.shootPhoto { err -> core.onPhotoResult(err, state(), now()) }
+            DroneCmd.ShootPhoto -> {
+                val at = state()
+                link.shootPhoto { err ->
+                    if (err == null) listener.onPhotoTaken(at)
+                    core.onPhotoResult(err, state(), now())
+                }
+            }
             DroneCmd.PrepareCamera -> {
-                var pending = 2
-                val done = { pending--; if (pending == 0) core.onCameraReady(now()) }
-                link.setPhotoMode { err -> if (err != null) log("MODO_FOTO erro: $err"); done() }
-                link.setGimbalPitch(-90.0) { err -> if (err != null) log("GIMBAL erro: $err"); done() }
+                val highRes = core.plan?.params?.camera?.highRes == true
+                link.setupCameraForMapping(highRes) { report ->
+                    report.forEach { log("CAMERA $it") }
+                    listener.onCameraSetup(report)
+                    core.onCameraReady(now())
+                }
             }
         }
     }

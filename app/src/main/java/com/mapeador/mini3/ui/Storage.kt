@@ -1,6 +1,7 @@
 package com.mapeador.mini3.ui
 
 import android.content.Context
+import com.mapeador.mini3.core.CameraModel
 import com.mapeador.mini3.core.LatLon
 import com.mapeador.mini3.core.PlanParams
 import java.io.File
@@ -30,6 +31,7 @@ class Storage(ctx: Context) {
             .putString("angle", p.lineAngleDeg?.toString() ?: "")
             .putBoolean("cross", p.crossGrid)
             .putBoolean("stop", p.stopForPhoto)
+            .putBoolean("hires", p.camera.highRes)
             .apply()
     }
 
@@ -43,6 +45,7 @@ class Storage(ctx: Context) {
             lineAngleDeg = prefs.getString("angle", "")?.toDoubleOrNull(),
             crossGrid = prefs.getBoolean("cross", d.crossGrid),
             stopForPhoto = prefs.getBoolean("stop", d.stopForPhoto),
+            camera = CameraModel.of(prefs.getBoolean("hires", false)),
         )
     }
 
