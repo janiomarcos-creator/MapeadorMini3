@@ -225,6 +225,31 @@ class MainActivity : FragmentActivity(), MissionRunner.Listener {
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
+    private lateinit var video: LiveVideoView
+    private lateinit var videoButton: Button
+    private var videoLarge = false
+
+    private fun smallVideoParams() = FrameLayout.LayoutParams(dp(224), dp(126), Gravity.BOTTOM or Gravity.START).apply {
+        setMargins(dp(8), 0, 0, dp(8))
+    }
+
+    /** Vídeo grande ocupa a área do mapa; os avisos e a barra de emergência continuam por cima. */
+    private fun setVideoLarge(large: Boolean) {
+        videoLarge = large
+        video.layoutParams = if (large) {
+            FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        } else smallVideoParams()
+        videoButton.bringToFront()
+    }
+
+    private fun toggleVideo() {
+        val show = video.visibility != View.VISIBLE
+        storage.setShowVideo(show)
+        video.visibility = if (show) View.VISIBLE else View.GONE
+        if (!show) setVideoLarge(false)
+        videoButton.text = if (show) "Ocultar vídeo" else "Mostrar vídeo"
+    }
+
     private fun buildLayout(): View {
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val body = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -306,6 +331,21 @@ class MainActivity : FragmentActivity(), MissionRunner.Listener {
         overlay.addView(banner, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
             topMargin = dp(6)
             marginEnd = dp(4)
+        })
+        // Vídeo ao vivo no canto de baixo do mapa. Toque nele para aumentar ou diminuir.
+        video = LiveVideoView(this).apply {
+            setOnClickListener { setVideoLarge(!videoLarge) }
+            visibility = if (storage.showVideo()) View.VISIBLE else View.GONE
+        }
+        mapFrame.addView(video, smallVideoParams())
+        videoButton = Button(this).apply {
+            text = if (storage.showVideo()) "Ocultar vídeo" else "Mostrar vídeo"
+            setAllCaps(false)
+            textSize = 12f
+            setOnClickListener { toggleVideo() }
+        }
+        mapFrame.addView(videoButton, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END).apply {
+            setMargins(0, 0, dp(8), dp(8))
         })
         mapFrame.addView(overlay, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP))
         body.addView(mapFrame, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.5f))

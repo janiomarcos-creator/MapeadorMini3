@@ -60,6 +60,13 @@ class Storage(ctx: Context) {
     }
 
     /** Satélite é o padrão: ajuda a ver o telhado e marcar os cantos do galpão. */
+    /** Janela com o vídeo ao vivo da câmera, ligada por padrão. */
+    fun showVideo(): Boolean = prefs.getBoolean("video", true)
+
+    fun setShowVideo(on: Boolean) {
+        prefs.edit().putBoolean("video", on).apply()
+    }
+
     fun useSatellite(): Boolean = prefs.getBoolean("satellite", true)
 
     fun setSatellite(on: Boolean) {
