@@ -38,6 +38,7 @@ import org.osmdroid.events.MapEventsReceiver
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.CopyrightOverlay
 import org.osmdroid.views.overlay.MapEventsOverlay
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Polygon
@@ -88,6 +89,7 @@ class MainActivity : FragmentActivity(), MissionRunner.Listener {
     private lateinit var homeButton: Button
     private lateinit var simButton: Button
     private lateinit var loginButton: Button
+    private lateinit var layerButton: Button
     private lateinit var testButton: Button
 
 
@@ -154,7 +156,8 @@ class MainActivity : FragmentActivity(), MissionRunner.Listener {
         val root = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
 
         map = MapView(this).apply {
-            setTileSource(TileSourceFactory.MAPNIK)
+            setTileSource(if (storage.useSatellite()) SatelliteTiles else TileSourceFactory.MAPNIK)
+            maxZoomLevel = 19.0
             setMultiTouchControls(true)
             controller.setZoom(18.0)
             controller.setCenter(GeoPoint(-9.6498, -35.7089)) // Maceió, até achar o drone
@@ -186,6 +189,7 @@ class MainActivity : FragmentActivity(), MissionRunner.Listener {
             override fun longPressHelper(p: GeoPoint): Boolean = false
         })
         map.overlays.add(events)
+        map.overlays.add(CopyrightOverlay(this).apply { setTextSize(10); setTextColor(Color.WHITE) })
         map.overlays.add(areaOverlay)
         map.overlays.add(pathOverlay)
         root.addView(map, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.5f))
@@ -208,6 +212,8 @@ class MainActivity : FragmentActivity(), MissionRunner.Listener {
         panel.addView(row(tapButton, button("Marcar posição do drone") { markDrone() }))
         panel.addView(row(button("Colar coordenadas") { pasteDialog() }, button("Desfazer ponto") { undoVertex() }))
         panel.addView(row(button("Limpar área") { confirmClear() }, button("Centralizar no drone") { centerOnDrone() }))
+        layerButton = button(layerLabel()) { toggleLayer() }
+        panel.addView(layerButton)
 
         panel.addView(title("2. Ajustes do voo"))
         altEdit = number(decimal = true)
@@ -354,6 +360,17 @@ class MainActivity : FragmentActivity(), MissionRunner.Listener {
             }
             .setNegativeButton("Cancelar", null)
             .show()
+    }
+
+    private fun layerLabel() = if (storage.useSatellite()) "Mapa: satélite (tocar para ruas)" else "Mapa: ruas (tocar para satélite)"
+
+    /** Alterna entre imagem de satélite e mapa de ruas. */
+    private fun toggleLayer() {
+        val sat = !storage.useSatellite()
+        storage.setSatellite(sat)
+        map.setTileSource(if (sat) SatelliteTiles else TileSourceFactory.MAPNIK)
+        layerButton.text = layerLabel()
+        map.invalidate()
     }
 
     private fun centerOnDrone() {

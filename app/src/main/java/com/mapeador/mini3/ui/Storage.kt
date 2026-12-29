@@ -56,6 +56,13 @@ class Storage(ctx: Context) {
         return prefs.getInt("resume", 0)
     }
 
+    /** Satélite é o padrão: ajuda a ver o telhado e marcar os cantos do galpão. */
+    fun useSatellite(): Boolean = prefs.getBoolean("satellite", true)
+
+    fun setSatellite(on: Boolean) {
+        prefs.edit().putBoolean("satellite", on).apply()
+    }
+
     companion object {
         /** Aceita "-9.6498, -35.7089" ou "-9.6498 -35.7089". */
         fun parseLatLon(s: String): LatLon? {

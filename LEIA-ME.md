@@ -1,6 +1,6 @@
 # Mapeador Mini 3
 
-App Android que voa o DJI Mini 3 sozinho, em linhas paralelas (grade), e tira as fotos para gerar nuvem de pontos e ortofoto (PIX4D, WebODM, Agisoft etc.).
+App Android que voa o DJI Mini 3 sozinho, em linhas paralelas (grade), e tira as fotos para gerar nuvem de pontos e ortofoto. O app captura as fotos; a nuvem de pontos é montada depois, num programa de fotogrametria (por exemplo o WebODM, que é gratuito).
 
 **Situação:** o código foi conferido contra o kit oficial da DJI (Mobile SDK v5, versão 5.21.0) e testado em simulação no computador. **Ainda não voou num drone de verdade.** Siga o roteiro de testes abaixo, na ordem, antes de usar no galpão.
 
@@ -94,4 +94,5 @@ Só dá para testar com o drone:
 - **Sobreposição:** 80% frontal e 70% lateral é um bom padrão para nuvem de pontos.
 - **Parar em cada foto:** fotos mais nítidas (o Mini 3 tem obturador eletrônico), voo mais lento.
 - **Direção das linhas:** vazio = ao longo do lado mais comprido da área.
+- **Mapa:** começa em imagem de satélite (Esri World Imagery, gratuita, sem chave nem cadastro). O botão do painel troca para mapa de ruas (OpenStreetMap). As imagens já abertas ficam guardadas no celular e aparecem sem internet; abra a área em casa antes de ir a campo.
 - Marque a área tocando no mapa, levando o drone a cada canto e tocando em **Marcar posição do drone**, ou colando coordenadas (uma por linha, "latitude, longitude", como o Google Maps copia).
