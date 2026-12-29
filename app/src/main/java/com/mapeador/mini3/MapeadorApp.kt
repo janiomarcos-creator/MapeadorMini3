@@ -1,0 +1,90 @@
+package com.mapeador.mini3
+
+import android.app.Application
+import android.content.Context
+import android.util.Log
+import dji.open.pilot.client.manager.ServerState
+import dji.v5.common.error.IDJIError
+import dji.v5.common.register.DJISDKInitEvent
+import dji.v5.common.register.InitSettings
+import dji.v5.common.register.SDKLinKMode
+import dji.v5.manager.SDKManager
+import dji.v5.manager.interfaces.SDKManagerCallback
+
+/** Estado do SDK da DJI, lido pela tela. */
+object SdkState {
+    @Volatile var initialized = false
+    @Volatile var registered = false
+    @Volatile var registerError: String? = null
+    @Volatile var productConnected = false
+    @Volatile var productId: Int = -1
+}
+
+class MapeadorApp : Application() {
+
+    override fun attachBaseContext(base: Context?) {
+        super.attachBaseContext(base)
+        // Exigido pelo MSDK v5 (igual ao app de exemplo da DJI). Chamado por reflexão para o
+        // código compilar mesmo sem o pacote principal no caminho de checagem.
+        runCatching {
+            Class.forName("com.cySdkyc.clx.Helper")
+                .getMethod("install", Application::class.java)
+                .invoke(null, this)
+        }.onFailure { Log.e(TAG, "Helper.install falhou: ${it.message}") }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        SDKManager.getInstance().init(this, InitSettings(SDKLinKMode.LOCAL), object : SDKManagerCallback {
+            override fun onRegisterSuccess() {
+                Log.i(TAG, "registro OK")
+                SdkState.registered = true
+                SdkState.registerError = null
+            }
+
+            override fun onRegisterFailure(error: IDJIError) {
+                Log.e(TAG, "registro falhou: $error")
+                SdkState.registered = false
+                SdkState.registerError = "${error.errorCode()} ${error.description() ?: ""}".trim()
+            }
+
+            override fun onProductDisconnect(productId: Int) {
+                SdkState.productConnected = false
+            }
+
+            override fun onProductConnect(productId: Int) {
+                SdkState.productConnected = true
+                SdkState.productId = productId
+            }
+
+            override fun onProductChanged(productId: Int) {
+                SdkState.productId = productId
+            }
+
+            override fun onInitProcess(event: DJISDKInitEvent, totalProcess: Int) {
+                if (event == DJISDKInitEvent.INITIALIZE_COMPLETE) {
+                    SdkState.initialized = true
+                    SDKManager.getInstance().registerApp()
+                }
+            }
+
+            @Deprecated("Deprecated in Java")
+            override fun onDatabaseDownloadProgress(current: Long, total: Long) = Unit
+
+            override fun onRemoteServerStateUpdated(serverState: ServerState) = Unit
+
+            override fun onRemoteServerCompatibleError(error: IDJIError) = Unit
+        })
+    }
+
+    /** Tenta registrar de novo (por exemplo, depois de ligar a internet). */
+    fun retryRegister() {
+        if (SdkState.initialized && !SdkState.registered) {
+            runCatching { SDKManager.getInstance().registerApp() }
+        }
+    }
+
+    companion object {
+        const val TAG = "MapeadorApp"
+    }
+}

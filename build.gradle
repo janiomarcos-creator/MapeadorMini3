@@ -1,0 +1,5 @@
+// Arquivo de build principal. As versões seguem o app de exemplo oficial da DJI (MSDK 5.21.0).
+plugins {
+    id 'com.android.application' version '8.7.0' apply false
+    id 'org.jetbrains.kotlin.android' version '2.1.0' apply false
+}
