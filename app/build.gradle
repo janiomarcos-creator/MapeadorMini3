@@ -13,9 +13,10 @@ android {
         // Este nome precisa ser igual ao "Package Name" cadastrado na DJI.
         applicationId 'com.mapeador.mini3'
         minSdk 24
-        targetSdk 35
-        versionCode 5
-        versionName '1.4'
+        // 34, igual ao exemplo oficial da DJI: com 35 o destravamento do kit falha em alguns celulares com Android 15.
+        targetSdk 34
+        versionCode 6
+        versionName '1.5'
         manifestPlaceholders['API_KEY'] = project.findProperty('AIRCRAFT_API_KEY') ?: ''
         ndk {
             // O MSDK v5 da DJI só traz bibliotecas para celulares de 64 bits (arm64).

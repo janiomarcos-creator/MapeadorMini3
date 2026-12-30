@@ -28,8 +28,9 @@ class MapeadorApp : Application() {
         if (isCrashProcess()) return
         CrashCatcher.beginStart(this)
         if (CrashCatcher.safeMode) return
-        // Exigido pelo MSDK v5, chamado igual ao app de exemplo da DJI.
-        com.cySdkyc.clx.Helper.install(this)
+        // Exigido pelo MSDK v5: "destrava" o kit da DJI. Faz o mesmo que Helper.install(this),
+        // mas guarda o motivo se falhar, para aparecer no diagnóstico.
+        DjiDiag.installHelper(this)
     }
 
     /** O processo ":crash" só mostra o erro; não liga o kit da DJI. */
@@ -38,6 +39,11 @@ class MapeadorApp : Application() {
     override fun onCreate() {
         super.onCreate()
         if (isCrashProcess() || CrashCatcher.safeMode) return
+        if (!DjiDiag.classesOk) {
+            SdkState.registerError = "o kit da DJI não destravou (${DjiDiag.helperResult}; ${DjiDiag.classCheck}). " +
+                "Toque em Copiar diagnóstico e mande para o Claude."
+            return
+        }
         runCatching { initSdk() }.onFailure {
             Log.e(TAG, "init do SDK falhou", it)
             SdkState.registerError = "o kit da DJI não iniciou: ${it.javaClass.simpleName} ${it.message ?: ""}".trim()

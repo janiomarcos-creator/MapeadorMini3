@@ -145,6 +145,7 @@ class MainActivity : FragmentActivity(), MissionRunner.Listener {
     private lateinit var djiSimButton: Button
     private lateinit var testButton: Button
     private lateinit var loginButton: Button
+    private lateinit var diagButton: Button
     private lateinit var layerButton: Button
     private var highRes = false
 
@@ -374,6 +375,8 @@ class MainActivity : FragmentActivity(), MissionRunner.Listener {
         panel.addView(statusText)
         loginButton = button("Entrar na conta DJI") { loginDji() }
         panel.addView(loginButton)
+        diagButton = button("Copiar diagnóstico da DJI") { copyDjiDiag() }.apply { visibility = View.GONE }
+        panel.addView(diagButton)
 
         panel.addView(title("1. Área a mapear"))
         tapButton = button("Tocar no mapa: desligado") { toggleTap() }
@@ -1139,6 +1142,24 @@ class MainActivity : FragmentActivity(), MissionRunner.Listener {
         dialog.show()
     }
 
+    /** Junta o diagnóstico do kit da DJI, copia e mostra, para o usuário mandar. */
+    private fun copyDjiDiag() {
+        diagButton.isEnabled = false
+        Thread {
+            val text = runCatching { com.mapeador.mini3.DjiDiag.report(applicationContext) }.getOrElse { "erro no diagnóstico: ${it.message}" }
+            ui.post {
+                diagButton.isEnabled = true
+                val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("diagnóstico DJI", text))
+                AlertDialog.Builder(this)
+                    .setTitle("Diagnóstico copiado")
+                    .setMessage("O texto abaixo já está copiado. Cole na conversa com o Claude.\n\n" + text.take(3000))
+                    .setPositiveButton("OK", null)
+                    .show()
+            }
+        }.start()
+    }
+
     private fun loggedInDji(): Boolean = runCatching {
         UserAccountManager.getInstance().loginInfo.loginState == LoginState.LOGGED_IN
     }.getOrDefault(false)
@@ -1439,6 +1460,7 @@ class MainActivity : FragmentActivity(), MissionRunner.Listener {
         val logged = loggedInDji()
         djiSimButton.text = if (djiSim) "Desligar simulador DJI" else "Simulador DJI (sem hélices)"
         loginButton.visibility = if (logged) View.GONE else View.VISIBLE
+        diagButton.visibility = if (SdkState.registerError != null) View.VISIBLE else View.GONE
         statusText.text = buildString {
             if (djiSim) append("*** SIMULADOR DJI LIGADO: o drone não voa ***\n")
             append("SDK: $sdk\n")
