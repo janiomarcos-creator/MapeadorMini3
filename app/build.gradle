@@ -14,8 +14,8 @@ android {
         applicationId 'com.mapeador.mini3'
         minSdk 24
         targetSdk 35
-        versionCode 3
-        versionName '1.2'
+        versionCode 4
+        versionName '1.3'
         manifestPlaceholders['API_KEY'] = project.findProperty('AIRCRAFT_API_KEY') ?: ''
         ndk {
             // O MSDK v5 da DJI só traz bibliotecas para celulares de 64 bits (arm64).
@@ -23,13 +23,25 @@ android {
         }
     }
 
+    // Assinatura fixa: cada APK novo instala por cima do anterior sem pedir para desinstalar.
+    // Chave só para uso próprio, guardada no repositório privado.
+    signingConfigs {
+        fixa {
+            storeFile file('mapeador.jks')
+            storePassword 'mapeador123'
+            keyAlias 'mapeador'
+            keyPassword 'mapeador123'
+        }
+    }
+
     buildTypes {
         debug {
             minifyEnabled false
+            signingConfig signingConfigs.fixa
         }
         release {
             minifyEnabled false
-            signingConfig signingConfigs.debug
+            signingConfig signingConfigs.fixa
         }
     }
 

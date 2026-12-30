@@ -24,17 +24,25 @@ class MapeadorApp : Application() {
 
     override fun attachBaseContext(base: Context?) {
         super.attachBaseContext(base)
-        // Exigido pelo MSDK v5 (igual ao app de exemplo da DJI). Chamado por reflexão para o
-        // código compilar mesmo sem o pacote principal no caminho de checagem.
-        runCatching {
-            Class.forName("com.cySdkyc.clx.Helper")
-                .getMethod("install", Application::class.java)
-                .invoke(null, this)
-        }.onFailure { Log.e(TAG, "Helper.install falhou: ${it.message}") }
+        CrashCatcher.install(this)
+        if (isCrashProcess()) return
+        // Exigido pelo MSDK v5, chamado igual ao app de exemplo da DJI.
+        com.cySdkyc.clx.Helper.install(this)
     }
+
+    /** O processo ":crash" só mostra o erro; não liga o kit da DJI. */
+    private fun isCrashProcess(): Boolean = CrashCatcher.processName().endsWith(":crash")
 
     override fun onCreate() {
         super.onCreate()
+        if (isCrashProcess()) return
+        runCatching { initSdk() }.onFailure {
+            Log.e(TAG, "init do SDK falhou", it)
+            SdkState.registerError = "o kit da DJI não iniciou: ${it.javaClass.simpleName} ${it.message ?: ""}".trim()
+        }
+    }
+
+    private fun initSdk() {
         SDKManager.getInstance().init(this, InitSettings(SDKLinKMode.LOCAL), object : SDKManagerCallback {
             override fun onRegisterSuccess() {
                 Log.i(TAG, "registro OK")

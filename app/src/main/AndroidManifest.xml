@@ -47,6 +47,12 @@
             </intent-filter>
         </activity>
 
+        <!-- Mostra o erro se o app fechar sozinho (processo separado, sem o kit da DJI) -->
+        <activity
+            android:name=".CrashActivity"
+            android:exported="false"
+            android:process=":crash" />
+
         <!-- Recebe o aviso de que o controle RC-N1 foi ligado no USB e traz o app para a frente -->
         <activity
             android:name=".ui.UsbAttachActivity"
