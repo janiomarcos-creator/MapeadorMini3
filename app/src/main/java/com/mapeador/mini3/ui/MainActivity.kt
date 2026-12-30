@@ -1166,6 +1166,14 @@ class MainActivity : FragmentActivity(), MissionRunner.Listener {
 
     /** Abre a tela de login da própria DJI. O app não vê a senha. */
     private fun loginDji() {
+        if (!com.mapeador.mini3.DjiDiag.classesOk || !SdkState.initialized) {
+            AlertDialog.Builder(this)
+                .setTitle("Login da DJI indisponível")
+                .setMessage("O kit da DJI ainda não iniciou neste celular, então a tela de login da DJI não abre.\n\n${SdkState.registerError ?: "Espere o kit terminar de iniciar, com internet."}")
+                .setPositiveButton("OK", null)
+                .show()
+            return
+        }
         runCatching {
             UserAccountManager.getInstance().logInDJIUserAccount(this, false, object : dji.v5.common.callback.CommonCallbacks.CompletionCallback {
                 override fun onSuccess() = toast("Conta DJI conectada.")

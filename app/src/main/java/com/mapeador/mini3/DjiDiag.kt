@@ -36,7 +36,14 @@ object DjiDiag {
         }
     }
 
-    val classesOk: Boolean get() = classCheck.startsWith("classes da DJI carregadas")
+    /** As classes de verdade só existem se o destravamento terminou sem erro. */
+    val classesOk: Boolean get() = helperResult == "ok" && classCheck.startsWith("classes da DJI carregadas")
+
+    /**
+     * O destravamento da DJI confere a versão do Android e do ART. Quando ele não reconhece o
+     * sistema, não registra a função nativa e o Java acusa "No implementation found".
+     */
+    val unsupportedAndroid: Boolean get() = helperResult.contains("No implementation found") && helperResult.contains("Helper.i")
 
     /** Texto para copiar. Roda leitura de arquivos e do logcat: chamar fora da linha da tela. */
     fun report(ctx: Context): String = buildString {
