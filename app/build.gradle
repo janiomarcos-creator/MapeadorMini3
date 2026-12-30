@@ -14,8 +14,8 @@ android {
         applicationId 'com.mapeador.mini3'
         minSdk 24
         targetSdk 35
-        versionCode 4
-        versionName '1.3'
+        versionCode 5
+        versionName '1.4'
         manifestPlaceholders['API_KEY'] = project.findProperty('AIRCRAFT_API_KEY') ?: ''
         ndk {
             // O MSDK v5 da DJI só traz bibliotecas para celulares de 64 bits (arm64).

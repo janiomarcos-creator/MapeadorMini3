@@ -159,6 +159,14 @@ class MainActivity : FragmentActivity(), MissionRunner.Listener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (com.mapeador.mini3.CrashCatcher.safeMode) {
+            // A última abertura morreu: mostra o motivo em vez de tentar de novo.
+            startActivity(android.content.Intent(this, com.mapeador.mini3.CrashActivity::class.java))
+            finish()
+            return
+        }
+        // Se a tela ficar de pé por 8 s, a abertura deu certo.
+        ui.postDelayed({ com.mapeador.mini3.CrashCatcher.startOk(this) }, 8_000)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         Configuration.getInstance().load(this, getSharedPreferences("osmdroid", MODE_PRIVATE))
         Configuration.getInstance().userAgentValue = packageName
@@ -187,16 +195,20 @@ class MainActivity : FragmentActivity(), MissionRunner.Listener {
 
     override fun onResume() {
         super.onResume()
-        map.onResume()
+        if (::map.isInitialized) map.onResume()
     }
 
     override fun onPause() {
         super.onPause()
-        map.onPause()
+        if (::map.isInitialized) map.onPause()
     }
 
     override fun onDestroy() {
         ui.removeCallbacksAndMessages(null)
+        if (!::runner.isInitialized) {
+            super.onDestroy()
+            return
+        }
         runner.release()
         grabber.setActive(false)
         link.stop()
