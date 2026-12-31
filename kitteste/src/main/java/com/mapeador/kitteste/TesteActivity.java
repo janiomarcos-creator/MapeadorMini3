@@ -11,6 +11,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.net.Uri;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -23,7 +24,8 @@ public class TesteActivity extends Activity {
     static final String[] ETAPAS = {"nada", "trava carregada", "classes do kit abertas", "kit iniciado",
         "servidor da DJI respondeu", "REGISTRADO"};
     private final Handler h = new Handler(Looper.getMainLooper());
-    private TextView titulo, corpo;
+    private TextView titulo, corpo, aviso;
+    private Button proximaRodada;
     private int atual = 0;
     private long inicio;
 
@@ -40,17 +42,28 @@ public class TesteActivity extends Activity {
             ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("teste kit", relatorio(true)));
             copiar.setText("Copiado");
         });
+        Button enviar = new Button(this);
+        enviar.setText("Enviar resultado para o Claude");
+        enviar.setOnClickListener(x -> enviarResultado());
+        aviso = new TextView(this);
+        aviso.setTextSize(15);
+        proximaRodada = new Button(this);
+        proximaRodada.setVisibility(android.view.View.GONE);
         corpo = new TextView(this);
         corpo.setTextIsSelectable(true);
         corpo.setTextSize(13);
         box.addView(titulo);
+        box.addView(enviar);
         box.addView(copiar);
+        box.addView(aviso);
+        box.addView(proximaRodada);
         box.addView(corpo);
         ScrollView sv = new ScrollView(this);
         sv.addView(box);
         setContentView(sv);
         for (int v = 1; v <= 6; v++) Variante.arquivo(this, v).delete();
         proxima();
+        procurarRodada();
     }
 
     private void proxima() {
@@ -90,7 +103,7 @@ public class TesteActivity extends Activity {
 
     private String relatorio(boolean completo) {
         StringBuilder s = new StringBuilder();
-        s.append("Teste do kit DJI ").append(BuildConfig.KIT).append(" geração 2\n");
+        s.append("Teste do kit DJI ").append(BuildConfig.KIT).append(" geração ").append(BuildConfig.VERSION_CODE).append('\n');
         s.append("Android ").append(Build.VERSION.RELEASE).append(" (API ").append(Build.VERSION.SDK_INT).append(") ")
             .append(Build.MODEL).append(" ").append(Build.DISPLAY).append('\n');
         s.append("ART: ").append(apex("com.google.android.art")).append('\n');
@@ -117,5 +130,41 @@ public class TesteActivity extends Activity {
         } catch (Throwable e) {
             return pkg + " ?";
         }
+    }
+
+    /** Abre o formulário do GitHub já preenchido; a pessoa só toca em "Create". */
+    private void enviarResultado() {
+        String corpoTxt = relatorio(true);
+        if (corpoTxt.length() > 6000) corpoTxt = corpoTxt.substring(0, 6000);
+        String tituloTxt = "Resultado do teste do kit " + BuildConfig.KIT + " geração " + BuildConfig.VERSION_CODE;
+        String url = "https://github.com/" + Atualizador.REPO + "/issues/new?labels=&title=" + Uri.encode(tituloTxt)
+            + "&body=" + Uri.encode("```\n" + corpoTxt + "\n```");
+        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+    }
+
+    private void procurarRodada() {
+        new Thread(() -> {
+            try {
+                String[] r = Atualizador.procurar();
+                if (r != null && Integer.parseInt(r[0]) > BuildConfig.VERSION_CODE) {
+                    h.post(() -> {
+                        aviso.setText("Há uma rodada nova de testes (geração " + r[0] + ").");
+                        proximaRodada.setText("Baixar e instalar a geração " + r[0]);
+                        proximaRodada.setVisibility(android.view.View.VISIBLE);
+                        proximaRodada.setOnClickListener(x -> {
+                            proximaRodada.setEnabled(false);
+                            new Thread(() -> {
+                                try { Atualizador.instalar(this, r[1], m -> h.post(() -> aviso.setText(m))); }
+                                catch (Throwable e) { h.post(() -> { aviso.setText("Não consegui baixar: " + e); proximaRodada.setEnabled(true); }); }
+                            }).start();
+                        });
+                    });
+                } else {
+                    h.post(() -> aviso.setText("Esta é a rodada mais nova (geração " + BuildConfig.VERSION_CODE + ")."));
+                }
+            } catch (Throwable e) {
+                h.post(() -> aviso.setText("Não consegui procurar rodada nova: " + e.getMessage()));
+            }
+        }).start();
     }
 }
