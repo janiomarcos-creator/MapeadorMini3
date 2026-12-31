@@ -15,8 +15,8 @@ android {
         minSdk 24
         // 34, igual ao exemplo oficial da DJI: com 35 o destravamento do kit falha em alguns celulares com Android 15.
         targetSdk 34
-        versionCode 7
-        versionName '1.6'
+        versionCode 8
+        versionName '1.7'
         manifestPlaceholders['API_KEY'] = project.findProperty('AIRCRAFT_API_KEY') ?: ''
         ndk {
             // O MSDK v5 da DJI só traz bibliotecas para celulares de 64 bits (arm64).

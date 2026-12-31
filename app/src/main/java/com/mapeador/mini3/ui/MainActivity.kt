@@ -413,6 +413,7 @@ class MainActivity : FragmentActivity(), MissionRunner.Listener {
         panel.addView(crossCheck)
         simFlightButton = button("Simular voo (sem drone)") { toggleSimulation() }
         panel.addView(row(button("Calcular plano") { computePlan(showErrors = true) }, simFlightButton))
+        panel.addView(button("Guia para voar pelo DJI Fly") { manualGuide() })
         simSpeedButton = button("Velocidade da simulação: 20×") { cycleSimSpeed() }.apply { visibility = View.GONE }
         panel.addView(simSpeedButton)
         planText = text("Marque a área e toque em Calcular plano.", 13f)
@@ -1548,4 +1549,41 @@ class MainActivity : FragmentActivity(), MissionRunner.Listener {
         /** Baterias que o usuário tem (3 no hub de carga). */
         private const val OWNED_BATTERIES = 3
     }
+
+    /** Mostra o plano como roteiro para voar à mão pelo DJI Fly, com a foto por intervalo do drone. */
+    private fun manualGuide() {
+        if (plan == null) computePlan(showErrors = true)
+        val p = plan ?: return
+        if (p.name == com.mapeador.mini3.core.GridPlanner.RECON_NAME) {
+            toast("Calcule o plano do levantamento primeiro.")
+            return
+        }
+        val texto = runCatching {
+            com.mapeador.mini3.core.ManualGuideBuilder.text(com.mapeador.mini3.core.ManualGuideBuilder.build(p))
+        }.getOrElse { AlertDialog.Builder(this).setMessage(it.message ?: "Não consegui montar o guia.").setPositiveButton("OK", null).show(); return }
+        val tv = TextView(this).apply {
+            text = texto
+            textSize = 14f
+            setTextIsSelectable(true)
+            setPadding(48, 24, 48, 24)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Voar pelo DJI Fly")
+            .setView(ScrollView(this).apply { addView(tv) })
+            .setPositiveButton("Fechar", null)
+            .setNeutralButton("Compartilhar") { _, _ ->
+                startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_SUBJECT, "Guia de voo pelo DJI Fly")
+                    putExtra(Intent.EXTRA_TEXT, texto)
+                }, "Compartilhar o guia"))
+            }
+            .setNegativeButton("Copiar") { _, _ ->
+                (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager)
+                    .setPrimaryClip(android.content.ClipData.newPlainText("guia DJI Fly", texto))
+                toast("Guia copiado.")
+            }
+            .show()
+    }
+
 }

@@ -42,7 +42,7 @@ class MapeadorApp : Application() {
         if (!DjiDiag.classesOk) {
             SdkState.registerError = if (DjiDiag.unsupportedAndroid) {
                 "o kit da DJI (versão 5.21, a mais nova) não funciona no Android ${android.os.Build.VERSION.RELEASE} deste celular. " +
-                    "Para voar com o app, use um celular com Android 14 ou 15. O planejamento e o voo simulado funcionam aqui."
+                    "Para voar com o app, use um celular com Android 14 ou 15. O planejamento, o voo simulado e o Guia para voar pelo DJI Fly funcionam aqui."
             } else {
                 "o kit da DJI não destravou (${DjiDiag.helperResult}; ${DjiDiag.classCheck}). " +
                     "Toque em Copiar diagnóstico e mande para o Claude."
