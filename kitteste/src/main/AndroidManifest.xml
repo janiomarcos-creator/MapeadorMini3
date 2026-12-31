@@ -1,13 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <application android:name=".TesteApp" android:label="Teste kit DJI" android:extractNativeLibs="true"
         android:allowBackup="false" android:theme="@android:style/Theme.Material.Light">
+        <meta-data android:name="com.dji.sdk.API_KEY" android:value="${API_KEY}" />
         <activity android:name=".TesteActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Cada jeito de carregar o kit roda num processo separado, como se o app abrisse do zero. -->
+        <service android:name=".Variante$V1" android:process=":v1" android:exported="false" />
+        <service android:name=".Variante$V2" android:process=":v2" android:exported="false" />
+        <service android:name=".Variante$V3" android:process=":v3" android:exported="false" />
+        <service android:name=".Variante$V4" android:process=":v4" android:exported="false" />
+        <service android:name=".Variante$V5" android:process=":v5" android:exported="false" />
+        <service android:name=".Variante$V6" android:process=":v6" android:exported="false" />
     </application>
 </manifest>

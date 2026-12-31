@@ -3,73 +3,110 @@ package com.mapeador.kitteste;
 import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
+import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import java.io.BufferedReader;
 import java.io.File;
-import java.io.InputStreamReader;
+import java.nio.file.Files;
 
+/** Roda os 6 jeitos, um de cada vez, e mostra até que etapa cada um chegou. */
 public class TesteActivity extends Activity {
+    static final String[] ETAPAS = {"nada", "trava carregada", "classes do kit abertas", "kit iniciado",
+        "servidor da DJI respondeu", "REGISTRADO"};
+    private final Handler h = new Handler(Looper.getMainLooper());
+    private TextView titulo, corpo;
+    private int atual = 0;
+    private long inicio;
+
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        String r = relatorio();
-        boolean ok = r.contains("RESULTADO: LIBERADO");
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(32, 48, 32, 32);
-        TextView titulo = new TextView(this);
-        titulo.setTextSize(24);
-        titulo.setTextColor(ok ? Color.rgb(0, 130, 0) : Color.rgb(190, 0, 0));
-        titulo.setText((ok ? "LIBERADO" : "NÃO liberado") + "\nkit " + BuildConfig.KIT);
+        titulo = new TextView(this);
+        titulo.setTextSize(22);
         Button copiar = new Button(this);
         copiar.setText("Copiar resultado");
-        copiar.setOnClickListener(v -> {
-            ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("teste kit", r));
+        copiar.setOnClickListener(x -> {
+            ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("teste kit", relatorio(true)));
             copiar.setText("Copiado");
         });
-        TextView corpo = new TextView(this);
+        corpo = new TextView(this);
         corpo.setTextIsSelectable(true);
-        corpo.setTextSize(12);
-        corpo.setText(r);
+        corpo.setTextSize(13);
         box.addView(titulo);
         box.addView(copiar);
         box.addView(corpo);
         ScrollView sv = new ScrollView(this);
         sv.addView(box);
         setContentView(sv);
+        for (int v = 1; v <= 6; v++) Variante.arquivo(this, v).delete();
+        proxima();
     }
 
-    private String relatorio() {
+    private void proxima() {
+        atual++;
+        if (atual > 6) { mostrar(); return; }
+        inicio = System.currentTimeMillis();
+        Class<?>[] vs = {null, Variante.V1.class, Variante.V2.class, Variante.V3.class, Variante.V4.class, Variante.V5.class, Variante.V6.class};
+        try { startService(new Intent(this, vs[atual])); }
+        catch (Throwable e) { titulo.setText("não consegui abrir o teste " + atual + ": " + e); }
+        vigiar();
+    }
+
+    private void vigiar() {
+        mostrar();
+        String r = ler(atual);
+        if (r.contains(" FIM") || System.currentTimeMillis() - inicio > 45000) { h.postDelayed(this::proxima, 500); return; }
+        h.postDelayed(this::vigiar, 700);
+    }
+
+    private String ler(int v) {
+        try { return new String(Files.readAllBytes(Variante.arquivo(this, v).toPath()), "UTF-8"); }
+        catch (Throwable e) { return ""; }
+    }
+
+    private int etapa(String r) {
+        try { return Integer.parseInt(r.substring(6, 7)); } catch (Throwable e) { return 0; }
+    }
+
+    private void mostrar() {
+        int melhor = 0;
+        for (int v = 1; v <= 6; v++) melhor = Math.max(melhor, etapa(ler(v)));
+        titulo.setTextColor(melhor >= 3 ? Color.rgb(0, 130, 0) : melhor >= 2 ? Color.rgb(200, 120, 0) : Color.rgb(190, 0, 0));
+        titulo.setText((atual <= 6 ? "Testando " + atual + " de 6...\n" : "Pronto\n")
+            + "Melhor: etapa " + melhor + " de 5 (" + ETAPAS[melhor] + ")\nkit " + BuildConfig.KIT);
+        corpo.setText(relatorio(false));
+    }
+
+    private String relatorio(boolean completo) {
         StringBuilder s = new StringBuilder();
-        s.append("Teste do kit DJI ").append(BuildConfig.KIT).append(BuildConfig.DEBUG ? " (debug)" : " (release)").append('\n');
+        s.append("Teste do kit DJI ").append(BuildConfig.KIT).append(" geração 2\n");
         s.append("Android ").append(Build.VERSION.RELEASE).append(" (API ").append(Build.VERSION.SDK_INT).append(") ")
-            .append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append('\n');
-        s.append("Build: ").append(Build.DISPLAY).append('\n');
-        s.append("Patch: ").append(Build.VERSION.SECURITY_PATCH).append('\n');
-        s.append("ART: ").append(apex("com.google.android.art")).append(" / ").append(apex("com.android.art")).append('\n');
-        s.append("Install: ").append(TesteApp.install).append(" em ").append(TesteApp.installMs).append(" ms\n");
-        String res;
-        try {
-            Class<?> m = Class.forName("dji.v5.manager.SDKManager", true, getClassLoader());
-            Object inst = m.getMethod("getInstance").invoke(null);
-            res = "RESULTADO: LIBERADO (SDKManager " + (inst != null ? "criado" : "nulo") + ", "
-                + m.getDeclaredMethods().length + " métodos)";
-        } catch (Throwable e) {
-            Throwable c = e.getCause() != null ? e.getCause() : e;
-            res = "RESULTADO: NÃO liberado: " + c;
+            .append(Build.MODEL).append(" ").append(Build.DISPLAY).append('\n');
+        s.append("ART: ").append(apex("com.google.android.art")).append('\n');
+        for (int v = 1; v <= 6; v++) {
+            String r = ler(v);
+            int e = etapa(r);
+            s.append("\n").append(v).append(". ").append(Kit.NOMES[v]).append(": etapa ").append(e)
+                .append(" (").append(ETAPAS[e]).append(")").append(r.isEmpty() ? " ainda não rodou" : "").append('\n');
+            if (completo || e >= 2) {
+                String[] linhas = r.split("\n");
+                for (int i = 1; i < linhas.length && i < 25; i++) s.append("   ").append(linhas[i]).append('\n');
+            } else if (!r.isEmpty()) {
+                String[] linhas = r.split("\n");
+                for (int i = 1; i < linhas.length && i < 4; i++) s.append("   ").append(linhas[i]).append('\n');
+            }
         }
-        s.append(res).append('\n');
-        File d = new File(getApplicationInfo().nativeLibraryDir);
-        String[] libs = d.list();
-        s.append("Libs: ").append(libs == null ? 0 : libs.length).append(" em ").append(d).append('\n');
-        s.append("\nLog do app:\n").append(log());
         return s.toString();
     }
 
@@ -80,28 +117,5 @@ public class TesteActivity extends Activity {
         } catch (Throwable e) {
             return pkg + " ?";
         }
-    }
-
-    private String log() {
-        StringBuilder s = new StringBuilder();
-        try {
-            Process p = Runtime.getRuntime().exec(new String[]{"logcat", "-d", "-v", "brief", "--pid=" + android.os.Process.myPid()});
-            BufferedReader br = new BufferedReader(new InputStreamReader(p.getInputStream()));
-            String l;
-            java.util.ArrayDeque<String> fim = new java.util.ArrayDeque<>();
-            while ((l = br.readLine()) != null) {
-                String low = l.toLowerCase();
-                if (low.contains("sdky") || low.contains("secsdk") || low.contains("secneo") || low.contains("helper")
-                    || low.contains("linker") || low.contains("dlopen") || low.contains("jni") || low.contains("dji")
-                    || l.startsWith("E/") || l.startsWith("F/") || l.startsWith("W/")) {
-                    fim.add(l);
-                    if (fim.size() > 80) fim.removeFirst();
-                }
-            }
-            for (String x : fim) s.append(x).append('\n');
-        } catch (Throwable e) {
-            s.append("sem log: ").append(e);
-        }
-        return s.toString();
     }
 }

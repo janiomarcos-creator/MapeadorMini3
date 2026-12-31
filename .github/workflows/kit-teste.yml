@@ -1,3 +1,4 @@
+# Geração 2: cada APK testa 6 jeitos de carregar o kit numa só abertura.
 # Gera um APK de teste para cada versão do kit da DJI (5.9 a 5.21), para ver qual destrava no celular.
 name: Testar versões do kit da DJI
 on:
@@ -15,7 +16,7 @@ jobs:
           distribution: temurin
           java-version: '17'
       - name: Gerar os APKs de teste
-        run: ./gradlew -p kitteste assembleRelease assembleK5_21Debug --no-daemon
+        run: ./gradlew -p kitteste assembleRelease assembleK5_21Debug --no-daemon -PAIRCRAFT_API_KEY="${{ secrets.DJI_API_KEY }}"
       - name: Juntar os APKs
         run: |
           mkdir -p saida

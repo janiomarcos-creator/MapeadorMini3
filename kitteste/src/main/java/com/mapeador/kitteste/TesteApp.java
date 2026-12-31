@@ -2,30 +2,31 @@ package com.mapeador.kitteste;
 
 import android.app.Application;
 import android.content.Context;
+import java.io.FileInputStream;
 
-/** Destrava o kit da DJI exatamente como o app de exemplo da DJI e anota o que aconteceu. */
+/**
+ * O processo principal só mostra a tela. Cada processo ":vN" é uma variante que carrega o kit
+ * da DJI de um jeito; as que precisam agir cedo agem aqui, no attachBaseContext.
+ */
 public class TesteApp extends Application {
-    static String install = "não rodou";
-    static long installMs;
+    static String proc = "";
 
     @Override protected void attachBaseContext(Context base) {
         super.attachBaseContext(base);
-        long t = System.currentTimeMillis();
-        String[] nomes = {"com.cySdkyc.clx.Helper", "com.secneo.sdk.Helper"};
-        for (String n : nomes) {
-            try {
-                Class<?> h = Class.forName(n);
-                h.getMethod("install", Application.class).invoke(null, this);
-                install = n + ".install terminou";
-                break;
-            } catch (ClassNotFoundException e) {
-                install = "sem " + n;
-            } catch (Throwable e) {
-                Throwable c = e.getCause() != null ? e.getCause() : e;
-                install = n + ".install: " + c;
-                break;
-            }
+        proc = processo();
+        int v = proc.contains(":v") ? Integer.parseInt(proc.substring(proc.indexOf(":v") + 2)) : 0;
+        Kit.cedo(this, v);
+    }
+
+    static String processo() {
+        try (FileInputStream in = new FileInputStream("/proc/self/cmdline")) {
+            byte[] b = new byte[256];
+            int n = in.read(b);
+            int end = 0;
+            while (end < n && b[end] != 0) end++;
+            return new String(b, 0, end);
+        } catch (Throwable e) {
+            return "";
         }
-        installMs = System.currentTimeMillis() - t;
     }
 }
