@@ -1,0 +1,7 @@
+// APK de teste do kit da DJI: um APK para cada versão do kit, instaláveis lado a lado.
+pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories { google(); mavenCentral() }
+}
+rootProject.name = "KitTeste"

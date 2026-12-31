@@ -1,0 +1,48 @@
+plugins { id 'com.android.application' version '8.7.0' }
+
+android {
+    namespace 'com.mapeador.kitteste'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.mapeador.kitteste'
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+        ndk { abiFilters 'arm64-v8a' }
+    }
+    signingConfigs {
+        fixa {
+            storeFile file('../app/mapeador.jks')
+            storePassword 'mapeador123'
+            keyAlias 'mapeador'
+            keyPassword 'mapeador123'
+        }
+    }
+    buildTypes {
+        debug { signingConfig signingConfigs.fixa }
+        release { minifyEnabled false; signingConfig signingConfigs.fixa }
+    }
+    flavorDimensions 'kit'
+    productFlavors {
+        k5_9  { dimension 'kit'; applicationIdSuffix '.k5_9';  versionNameSuffix ' kit 5.9.0';  buildConfigField 'String', 'KIT', '"5.9.0"' }
+        k5_13 { dimension 'kit'; applicationIdSuffix '.k5_13'; versionNameSuffix ' kit 5.13.0'; buildConfigField 'String', 'KIT', '"5.13.0"' }
+        k5_17 { dimension 'kit'; applicationIdSuffix '.k5_17'; versionNameSuffix ' kit 5.17.0'; buildConfigField 'String', 'KIT', '"5.17.0"' }
+        k5_20 { dimension 'kit'; applicationIdSuffix '.k5_20'; versionNameSuffix ' kit 5.20.1'; buildConfigField 'String', 'KIT', '"5.20.1"' }
+        k5_21 { dimension 'kit'; applicationIdSuffix '.k5_21'; versionNameSuffix ' kit 5.21.0'; buildConfigField 'String', 'KIT', '"5.21.0"' }
+    }
+    buildFeatures { buildConfig true }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    packagingOptions {
+        pickFirst 'lib/arm64-v8a/libc++_shared.so'
+        jniLibs { useLegacyPackaging = true; keepDebugSymbols += '**/*.so' }
+    }
+    lint { abortOnError false; checkReleaseBuilds false }
+}
+
+dependencies {
+    ['k5_9': '5.9.0', 'k5_13': '5.13.0', 'k5_17': '5.17.0', 'k5_20': '5.20.1', 'k5_21': '5.21.0'].each { f, v ->
+        add("${f}Implementation", "com.dji:dji-sdk-v5-aircraft:$v")
+        add("${f}RuntimeOnly", "com.dji:dji-sdk-v5-networkImp:$v")
+    }
+}
