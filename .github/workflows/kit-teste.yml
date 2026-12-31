@@ -23,5 +23,31 @@ jobs:
           ls -la saida
       - uses: actions/upload-artifact@v4
         with:
-          name: Teste-kit-DJI-apks
-          path: saida/*.apk
+          name: Teste-1-kit-5.21-release
+          path: saida/*-k5_21-release.apk
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Teste-2-kit-5.9-release
+          path: saida/*-k5_9-release.apk
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Teste-3-kit-5.17-release
+          path: saida/*-k5_17-release.apk
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Teste-4-kit-5.20-release
+          path: saida/*-k5_20-release.apk
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Teste-5-kit-5.13-release
+          path: saida/*-k5_13-release.apk
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Teste-6-kit-5.21-debug
+          path: saida/*-k5_21-debug.apk
+          compression-level: 0
